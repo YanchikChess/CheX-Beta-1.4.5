@@ -108,7 +108,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#1e1e1e;color:#ff
 .crop-stage{position:relative;width:220px;height:220px;margin:0 auto;background:#000;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab}
 .crop-stage.dragging{cursor:grabbing}
 .crop-stage img{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;user-select:none;-webkit-user-drag:none}
-.crop-ring{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:2px solid rgba(255,255,255,.85);pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.5) inset}
+.crop-ring{position:absolute;top:50%;left:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:2px solid rgba(255,255,255,.85);pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.5) inset}
 .crop-controls{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .crop-controls .row{display:flex;align-items:center;gap:8px;font-size:11px;color:#bbb}
 .crop-controls input[type=range]{flex:1;accent-color:#81b64c}
@@ -314,7 +314,7 @@ var uName='',uAv='',pendingAv=null;
 var usedNicks=['Tagir','tagir','Admin','admin','Chex','chex'],stats={rapid:{elo:800,g:0},blitz:{elo:800,g:0},bullet:{elo:800,g:0}};
 var nms=['','Данил','Ян','Очень умный'];
 var elos=[0,1800,250,1];
-var myColorPref='r',mySide='w',sndOn=true;
+var myColorPref='r',mySide='w',botSide='b',sndOn=true;
 try{
   uName=localStorage.getItem('ch_u')||'';
   uAv=localStorage.getItem('ch_av')||'';
@@ -368,6 +368,7 @@ function chooseMySide(){
   if(myColorPref==='b')return 'b';
   return Math.random()<.5?'w':'b';
 }
+function sideOfBot(){return mySide==='w'?'b':'w'}
 function updateSndBtn(){if(!sndBtn)return;sndBtn.textContent=sndOn?tr('sndOn'):tr('sndOff');sndBtn.classList.toggle('on',sndOn)}
 function toggleSnd(){sndOn=!sndOn;try{localStorage.setItem('ch_snd',sndOn?'1':'0')}catch(e){}updateSndBtn()}
 function openSet(){stM.style.display='flex';updateSndBtn()}
@@ -582,9 +583,9 @@ function startGame(){
   if(md<0||bT<=0)return;
   mn.style.display='none';trIdx=-1;mpMode=0;start=stdStart;
   mySide=chooseMySide();
+  botSide=sideOfBot();
   homeView.style.display='none';gameView.style.display='flex';fit();
   rst(0);
-  if(mySide==='b'){stopT=0;setTimeout(function(){bot()},450)}
 }
 function goHome(){clearInterval(bTimer);stopT=1;if(conn){try{conn.close()}catch(e){}conn=null}if(peer){try{peer.destroy()}catch(e){}peer=null}mpMode=0;trIdx=-1;gameView.style.display='none';homeView.style.display='flex';updSelInfo()}
 function exitSite(){try{window.close()}catch(e){}location.href='about:blank'}
@@ -593,7 +594,7 @@ function onRstClick(){if(mpMode){if(conn)conn.send({t:'rst'});rst(1)}else rst(0)
 function offDraw(){if(mpMode&&conn&&!end){conn.send({t:'drawReq'});st.textContent=tr('drawSent')}}
 function ansDraw(ok){drawM.style.display='none';if(mpMode&&conn){conn.send({t:'drawAns',ok:ok});if(ok){end=1;clearInterval(bTimer);st.textContent=tr('drawAg');endBtns();showEndModal('d',tr('byDraw'))}}}
 function resignGame(){if(end)return;end=1;clearInterval(bTimer);endBtns();if(mpMode){if(conn)conn.send({t:'res'});st.textContent=tr('resYou');showEndModal('l',tr('byRes'))}else{st.textContent=tr('resYou');showEndModal('l',tr('byRes'))}}
-function undoMove(){if(end||busy||mpMode||!hist.length)return;var steps=(trIdx<0||(trIdx>=0&&trElo>0))&&trn==='w'&&hist.length>=2?2:1;var h;for(var k=0;k<steps&&hist.length;k++)h=hist.pop();if(!h)return;curS=h.s;trn=h.trn;cr=h.cr;ep=h.ep;lf=h.lf;lt=h.lt;wT=h.wT;blT=h.blT;sanList.length=h.sl;mvEval.length=h.el;sel=-1;hnt=[];pgnBox.textContent=fmtPgn();updClk();updCaps();updEval();draw()}
+function undoMove(){if(end||busy||mpMode||!hist.length)return;var steps=2;if(!((!mpMode&&trIdx<0)||(trIdx>=0&&trElo>0)))steps=1;if(hist.length<steps)steps=1;var h;for(var k=0;k<steps;k++)h=hist.pop();if(!h)return;curS=h.s;trn=h.trn;cr=h.cr;ep=h.ep;lf=h.lf;lt=h.lt;wT=h.wT;blT=h.blT;sanList.length=h.sl;mvEval.length=h.el;sel=-1;hnt=[];pgnBox.textContent=fmtPgn();updClk();updCaps();updEval();draw()}
 function showHint(){if(end||busy||mpMode)return;var wT2=trn==='w';if(!wT2&&trIdx<0)return;var bm=best(curS,trn,cr,ep,2);if(!bm)return;draw();var sqs=b.querySelectorAll('.sq');if(sqs[bm.f])sqs[bm.f].classList.add('hint-mv');if(sqs[bm.t])sqs[bm.t].classList.add('hint-mv')}
 function boardFlip(){return mpMode?myCol==='b':(trIdx>=0?false:mySide==='b')}
 function updHdr(){
@@ -601,7 +602,8 @@ function updHdr(){
   if(trIdx>=0){clBox.style.display='none';var o2=trElo===0?tr('selfLong'):'Stockfish ('+trElo+')';hdrBox.innerHTML=renderHdrAv(uAv)+'<span>'+tr('trLbl')+': '+tr('trN')[trIdx]+' • '+o2+'</span>';return}
   clBox.style.display='flex';if(md<0){hdrBox.innerHTML='';return}
   var n=md===0?'Stockfish':nms[md],e=md===0?sfElo:elos[md],c=e<500?'#5cb85c':(e<1000?'#f0ad4e':(e<1500?'#d9534f':'#8e44ad'));
-  hdrBox.innerHTML=renderHdrAv(uAv)+'<span>'+pName()+' vs '+n+'</span><span class="elo" style="background:'+c+'">'+e+'</span>';
+  var colorStr=mySide==='w'?'♔':'♚';
+  hdrBox.innerHTML=renderHdrAv(uAv)+'<span>'+pName()+' ('+colorStr+') vs '+n+'</span><span class="elo" style="background:'+c+'">'+e+'</span>';
 }
 function fmt(t){return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 function updClk(){cTop.textContent=fmt(myCol==='b'&&mpMode?wT:blT);cBot.textContent=fmt(myCol==='b'&&mpMode?blT:wT);var topTurn=(myCol==='b'&&mpMode)?(trn==='w'):(trn==='b');cTop.className='ck'+(!end&&topTurn?' ca':'');cBot.className='ck'+(!end&&!topTurn?' ca':'')}
@@ -653,9 +655,20 @@ function rst(fromNet){
   undoBtn.style.display=mpMode?'none':'inline-block';hintBtn.style.display=mpMode?'none':'inline-block';
   chatBox.style.display=mpMode?'block':'none';if(mpMode)chatLog.innerHTML='';
   pgnBox.textContent='1. ...';fit();updHdr();updClk();updCaps();updEval();
-  st.textContent=mpMode?(myCol==='w'?tr('wTurn'):tr('oppTurn')):(trIdx>=0?tr('trW'):tr('wTurn'));
+  if(mpMode){
+    st.textContent=myCol==='w'?tr('wTurn'):tr('oppTurn');
+  } else if(trIdx>=0){
+    st.textContent=tr('trW');
+  } else {
+    if(mySide==='w')st.textContent=tr('wTurn');
+    else st.textContent=tr('oppTurn');
+  }
   draw();
   if(!mpMode&&trIdx<0){
+    if(mySide==='b'){
+      stopT=0;
+      setTimeout(function(){bot()},botDelay());
+    }
     bTimer=setInterval(function(){
       if(!go||end)return;
       if(trn==='w'){
@@ -785,10 +798,9 @@ function animMove(f,t,pC,cC,done){
 }
 function clk(i){
   if(end||busy)return;
-  if(mpMode&&trn!==myCol)return;
-  if(!mpMode&&trIdx<0&&trn==='b'&&mySide==='w')return;
-  if(!mpMode&&trIdx<0&&mySide==='b'&&trn==='w')return;
-  if(!mpMode&&trIdx>=0&&trElo>0&&trn==='b')return;
+  if(mpMode){if(trn!==myCol)return}
+  else if(trIdx<0){if(trn!==mySide)return}
+  else {if(trElo>0&&trn!=='w')return}
   var wT2=trn==='w',m=null;
   for(var hi=0;hi<hnt.length;hi++)if(hnt[hi].t===i){m=hnt[hi];break}
   if(m){
@@ -818,7 +830,7 @@ function execMove(f,t,pr,fromNet){
   var moves=gen(curS,wT2,cr,ep,f),m=null;
   for(var i=0;i<moves.length;i++){var mmv=moves[i];if(mmv.t===t&&(mmv.pr||'')===(pr||'')){m=mmv;break}}
   if(!m)return;
-  if(!mpMode&&wT2&&mySide==='w')mvEval.push(Math.max(0,ev(curS)-ev(app(curS,m,cr,ep).s)));
+  if(!mpMode&&trIdx<0&&trn===mySide)mvEval.push(Math.max(0,ev(curS)-ev(app(curS,m,cr,ep).s)));
   hist.push({s:curS,trn:trn,cr:cr,ep:ep,lf:lf,lt:lt,wT:wT,blT:blT,sl:sanList.length,el:mvEval.length});
   var cap=curS[m.t]!=='.'||m.ep;
   var cC=m.ep?curS[m.t+(wT2?8:-8)]:(curS[m.t]!=='.'?curS[m.t]:'');
@@ -832,16 +844,21 @@ function execMove(f,t,pr,fromNet){
     curS=nx.s;cr=nx.c;ep=nx.e;lf=m.f;lt=m.t;trn=wT2?'b':'w';go=1;
     updClk();updCaps();updEval();draw();
     if(chkEnd())return;
-    if(mpMode){st.textContent=trn===myCol?(myCol==='w'?tr('wTurn'):tr('bTurn')):tr('oppTurn');return}
+    if(mpMode){
+      st.textContent=trn===myCol?(myCol==='w'?tr('wTurn'):tr('bTurn')):tr('oppTurn');
+      return;
+    }
     if(trIdx>=0){
       if(trElo===0)st.textContent=trn==='w'?tr('trW'):tr('trB');
-      else if(trn==='b'){st.textContent='Stockfish ('+trElo+')'+tr('think');stopT=0;setTimeout(bot,botDelay())}
+      else if(trn!==mySide){st.textContent='Stockfish ('+trElo+')'+tr('think');stopT=0;setTimeout(bot,botDelay())}
       else st.textContent=tr('trW');
       return;
     }
-    if(!mpMode&&trIdx<0){
-      if(trn==='b'&&mySide==='w'){st.textContent=(md===0?'Stockfish':nms[md])+tr('think');stopT=0;setTimeout(bot,botDelay())}
-      else st.textContent=tr('wTurn');
+    if(trn===botSide){
+      st.textContent=(md===0?'Stockfish':nms[md])+tr('think');
+      stopT=0;setTimeout(bot,botDelay());
+    } else {
+      st.textContent=(mySide==='w')?tr('wTurn'):tr('bTurn');
     }
   });
 }
@@ -853,12 +870,34 @@ function chkEnd(){
   if(!ms.length){
     end=1;clearInterval(bTimer);endBtns();
     if(!ic){st.textContent=tr('pat');showEndModal('d',tr('byDraw'));return 1}
-    if(mpMode||trIdx>=0){st.textContent=wT2?tr('matB'):tr('matW');showEndModal(mpMode?(wT2!==(myCol==='w')?'w':'l'):(wT2?'l':'w'),tr('byMat'));return 1}
-    var n=md===0?'Stockfish':nms[md];st.textContent=wT2?(tr('matLose')+n):tr('matWin');
+    if(mpMode){
+      st.textContent=wT2?tr('matB'):tr('matW');
+      showEndModal((wT2!==(myCol==='w'))?'w':'l',tr('byMat'));
+      return 1;
+    }
+    if(trIdx>=0){
+      st.textContent=wT2?tr('matB'):tr('matW');
+      var resT=trn==='w'?(trElo===0?'l':(mySide==='w'?'l':'w')):(trElo===0?'w':(mySide==='w'?'w':'l'));
+      showEndModal(resT,tr('byMat'));
+      return 1;
+    }
+    var n=md===0?'Stockfish':nms[md];
+    st.textContent=wT2?(tr('matLose')+n):tr('matWin');
     var res=mySide==='w'?(wT2?'l':'w'):(wT2?'w':'l');
     showEndModal(res,tr('byMat'));return 1;
   }
-  st.textContent=mpMode?(ic?tr('chk'):(trn===myCol?(myCol==='w'?tr('wTurn'):tr('bTurn')):tr('oppTurn'))):(trIdx>=0?(ic?(wT2?tr('chkW'):tr('chkB')):(wT2?tr('trW'):tr('trB'))):(ic?(wT2?tr('chkYou'):tr('chk')):tr('wTurn')));
+  if(mpMode){
+    st.textContent=ic?tr('chk'):(trn===myCol?(myCol==='w'?tr('wTurn'):tr('bTurn')):tr('oppTurn'));
+  } else if(trIdx>=0){
+    st.textContent=ic?(wT2?tr('chkW'):tr('chkB')):(trn==='w'?tr('trW'):tr('trB'));
+  } else {
+    if(ic){
+      if(trn===mySide)st.textContent=tr('chkYou');
+      else st.textContent=tr('chk');
+    } else {
+      st.textContent=(trn===mySide)?((mySide==='w')?tr('wTurn'):tr('bTurn')):tr('oppTurn');
+    }
+  }
   return 0;
 }
 var V={p:100,n:320,b:330,r:500,q:900,k:20000};
@@ -904,27 +943,30 @@ function best(s,col,c,e,d){
   return bm||ms[0];
 }
 function bot(){
-  if(end||trn!=='b'||stopT)return;
-  if(!mpMode&&trIdx<0&&mySide!=='w')return;
-  var ms=gen(curS,false,cr,ep);if(!ms.length)return;
+  if(end||stopT)return;
+  if(mpMode)return;
+  var bSide=botSide;
+  if(trn!==bSide)return;
+  var ms=gen(curS,bSide==='w',cr,ep);
+  if(!ms.length)return;
   var ch=ms[0];
   try{
     if(trIdx>=0){
-      if(trElo<=400)ch=Math.random()<.75?ms[Math.floor(Math.random()*ms.length)]:(best(curS,'b',cr,ep,1)||ms[0]);
-      else if(trElo<=1000)ch=Math.random()<.4?(best(curS,'b',cr,ep,1)||ms[0]):(best(curS,'b',cr,ep,2)||ms[0]);
-      else ch=best(curS,'b',cr,ep,2)||ms[0];
+      if(trElo<=400)ch=Math.random()<.75?ms[Math.floor(Math.random()*ms.length)]:(best(curS,bSide,cr,ep,1)||ms[0]);
+      else if(trElo<=1000)ch=Math.random()<.4?(best(curS,bSide,cr,ep,1)||ms[0]):(best(curS,bSide,cr,ep,2)||ms[0]);
+      else ch=best(curS,bSide,cr,ep,2)||ms[0];
     } else if(md===1){
-      ch=Math.random()<.05?ms[Math.floor(Math.random()*ms.length)]:(best(curS,'b',cr,ep,2)||ms[0]);
+      ch=Math.random()<.05?ms[Math.floor(Math.random()*ms.length)]:(best(curS,bSide,cr,ep,2)||ms[0]);
     } else if(md===2){
-      ch=Math.random()<.8?ms[Math.floor(Math.random()*ms.length)]:(best(curS,'b',cr,ep,1)||ms[0]);
+      ch=Math.random()<.8?ms[Math.floor(Math.random()*ms.length)]:(best(curS,bSide,cr,ep,1)||ms[0]);
     } else if(md===3){
       var wm=ms[0],wv=1e9;
       for(var i=0;i<ms.length;i++){var v=ev(app(curS,ms[i],cr,ep).s);if(v<wv){wv=v;wm=ms[i]}}
       ch=wm;
     } else {
-      if(sfElo<=400)ch=Math.random()<.75?ms[Math.floor(Math.random()*ms.length)]:(best(curS,'b',cr,ep,1)||ms[0]);
-      else if(sfElo<=1000)ch=Math.random()<.4?(best(curS,'b',cr,ep,1)||ms[0]):(best(curS,'b',cr,ep,2)||ms[0]);
-      else ch=best(curS,'b',cr,ep,2)||ms[0];
+      if(sfElo<=400)ch=Math.random()<.75?ms[Math.floor(Math.random()*ms.length)]:(best(curS,bSide,cr,ep,1)||ms[0]);
+      else if(sfElo<=1000)ch=Math.random()<.4?(best(curS,bSide,cr,ep,1)||ms[0]):(best(curS,bSide,cr,ep,2)||ms[0]);
+      else ch=best(curS,bSide,cr,ep,2)||ms[0];
     }
   }catch(err){ch=ms[0]}
   if(!ch)ch=ms[0];
