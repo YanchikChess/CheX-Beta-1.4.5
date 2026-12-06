@@ -340,7 +340,7 @@ var usedNicks=['Tagir','tagir','Admin','admin','Chex','chex'],stats={rapid:{elo:
 var nms=['','Данил','Ян','Очень умный'];
 var elos=[0,1800,250,1];
 var myColorPref='r',mySide='w',botSide='b',sndOn=true;
-var pzMode=0,pzIdx=-1,pzStep=0,pzSolved=0,pzRemain=0;
+var pzMode=0,pzIdx=-1,pzStepN=0,pzSolved=0,pzRemain=0;
 try{
   uName=localStorage.getItem('ch_u')||'';
   uAv=localStorage.getItem('ch_av')||'';
@@ -956,7 +956,7 @@ function openPuzzleList(){
   }
 }
 function startPuzzle(i){
-  pzIdx=i;pzMode=1;pzStep=0;pzSolved=0;
+  pzIdx=i;pzMode=1;pzStepN=0;pzSolved=0;
   pzRemain=PUZZLES[i].sol.length;
   var pz=PUZZLES[i];start=pz.board;curS=start;
   end=0;stopT=1;sel=-1;hnt=[];hist=[];sanList=[];mvEval=[];
@@ -974,7 +974,7 @@ function pzTryMove(f,t,pr){
   var all=gen(curS,wT2,cr,ep,f),chosen=null;
   for(var i=0;i<all.length;i++){var mmv=all[i];if(mmv.t===t&&(mmv.pr||'')===(pr||'')){chosen=mmv;break}}
   if(!chosen)return;
-  var expected=pz.sol[pzStep];
+  var expected=pz.sol[pzStepN];
   var nx=app(curS,chosen,cr,ep);
   var san=toSan(curS,chosen,nx.s,wT2);
   var ok=expected&&((san===expected)||(san.replace(/[+#]/g,'')===expected.replace(/[+#]/g,'')));
@@ -987,9 +987,9 @@ function pzTryMove(f,t,pr){
     var target=b.querySelector('.sq[data-i="'+fl+'"]');
     if(target)target.classList.add('pz-good');
     setTimeout(function(){if(target)target.classList.remove('pz-good')},900);
-    pzStep++;pzRemain--;
+    pzStepN++;pzRemain--;
     draw();
-    var lastStep=(pzStep>=pz.sol.length);
+    var lastStep=(pzStepN>=pz.sol.length);
     if(lastStep){
       pzSolved=1;
       setTimeout(function(){
@@ -1101,4 +1101,4 @@ renderAvBig();
 updUI();
 </script>
 </body>
-  </html>
+</html>
